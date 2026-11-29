@@ -340,7 +340,12 @@ html.intro:not(.intro-run) .still { animation: none; opacity: 0; }
 .result__actions { display: flex; gap: var(--space-s); }
 .result__tabs { display: flex; justify-content: space-between; align-items: center; gap: var(--space-m); margin-top: var(--space-xl); border-bottom: var(--stroke-s) solid var(--c-border); }
 .result__tabs .tabs { border-bottom: none; }
-.result__include { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--c-text-secondary); cursor: pointer; }
+.result__include { display: inline-flex; align-items: center; gap: var(--space-xs); padding: var(--space-xs) 0; }
+.result__include-switch { display: inline-flex; align-items: center; gap: var(--space-s); color: var(--c-text-secondary); cursor: pointer; }
+.result__include[data-state='none'] .result__include-switch { cursor: default; }
+.result__include-text { display: grid; }
+.result__include-status { display: inline-flex; align-items: center; gap: var(--space-2xs); font-variant-numeric: tabular-nums; }
+.result__include-status .spinner { color: var(--c-brand); }
 .result__panel { padding-top: var(--space-l); }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr)); gap: var(--space-m); padding-bottom: var(--space-5xl); }
@@ -399,6 +404,11 @@ html.intro:not(.intro-run) .still { animation: none; opacity: 0; }
 .tx-line-btn[data-active] { background: var(--c-gray-100); color: var(--c-text-primary); }
 .tx-error { display: grid; gap: var(--space-s); justify-items: start; padding: var(--space-xl); border-radius: var(--radius-l); background: var(--c-surface); border: var(--stroke-s) solid var(--c-border); }
 .tx-error__icon { display: grid; place-items: center; width: var(--size-target); height: var(--size-target); border-radius: 50%; background: var(--c-danger-10); color: var(--c-danger); }
+/* Transcript, not started: empty state with its one action (S6, before) */
+.tx-empty { display: grid; gap: var(--space-m); justify-items: start; padding: var(--space-xl); border-radius: var(--radius-l); background: var(--c-surface); border: var(--stroke-s) solid var(--c-border); }
+.tx-empty__icon { display: grid; place-items: center; width: var(--size-target); height: var(--size-target); border-radius: 50%; background: var(--c-brand-10); color: var(--c-brand); }
+.tx-empty__text { display: grid; gap: var(--space-xs); }
+.tx-empty__options { justify-self: stretch; opacity: 1; }
 
 /* S7 storyboard */
 .sb-toolbar { display: flex; align-items: center; gap: var(--space-s); margin-bottom: var(--space-l); flex-wrap: wrap; }
@@ -559,7 +569,8 @@ html.intro:not(.intro-run) .still { animation: none; opacity: 0; }
   .result__head { gap: var(--space-m); }
   .result__actions { display: grid; grid-template-columns: 1fr 1fr; }
   .result__tabs { flex-wrap: wrap; row-gap: 0; }
-  .result__include { padding: var(--space-xs) 0; }
+  .result__include { width: 100%; justify-content: space-between; }
+  .tx-empty { padding: var(--space-l) var(--space-m); }
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xs); }
   .tile__meta { left: var(--space-xs); right: var(--space-xs); bottom: var(--space-2xs); }
   /* How it works: the demo is the content, so the title steps down and the

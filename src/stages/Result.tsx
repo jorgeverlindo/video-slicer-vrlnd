@@ -3,12 +3,14 @@ import { Download, Reset, Copy, Checkmark, Microphone, DocumentDownload, Close }
 import Player, { useVideoTime } from '../components/Player'
 import Filmstrip, { useThumbs, type Marker } from '../components/Filmstrip'
 import StoryboardView from '../components/StoryboardView'
-import { Toggle, Progress, Spinner } from '../ui/primitives'
+import { Toggle, Progress, Spinner, Setting, Select } from '../ui/primitives'
 import type { Frame, ExtractionParams, AspectRatio } from '../lib/extractor'
 import { fmtTimecode } from '../lib/extractor'
 import { transcriptToMarkdown } from '../lib/transcript-types'
 import { frameFilename, packAsZip, triggerDownload } from '../lib/zip'
 import type { Transcript } from './Slice'
+import type { TranscriptLang } from '../lib/transcript-types'
+import { LANGUAGES } from '../lib/languages'
 
 type Tab = 'frames' | 'transcript' | 'storyboard'
 
@@ -23,6 +25,10 @@ type Props = {
   onAspectRatio: (r: AspectRatio) => void
   transcript: Transcript
   onRetryTranscript: () => void
+  onLang: (l: TranscriptLang) => void
+  onStartTranscript: () => void
+  includeTx: boolean
+  onIncludeTx: (on: boolean) => void
   onStartOver: () => void
 }
 
@@ -45,7 +51,9 @@ function summary(p: Props, bytes: number): string {
 export default function Result(p: Props) {
   const storyboard = p.params.mode === 'storyboard'
   const tx = p.transcript
-  const hasTx = tx.enabled && tx.status !== 'idle'
+  // A run counts once it has started; switched on but never started reads as
+  // no transcript (the Transcript tab offers to start it)
+  const txBusy = tx.enabled && !['idle', 'done', 'error'].includes(tx.status)
   const [tab, setTab] = useState<Tab>(storyboard ? 'storyboard' : 'frames')
   // Tab panel rises in on a tab switch only; on arrival the stage itself rises,
   // and nesting both made the content lurch twice
@@ -53,7 +61,7 @@ export default function Result(p: Props) {
   const tabChanged = useRef(false)
   if (tab !== firstTab.current) tabChanged.current = true
   const [packing, setPacking] = useState(false)
-  const [includeTx, setIncludeTx] = useState(true)
+  const includeTx = p.includeTx
   const bytes = useMemo(() => p.frames.reduce((s, f) => s + f.blob.size, 0), [p.frames])
   const md = tx.result ? transcriptToMarkdown(tx.result, p.file.name) : null
   const txReady = tx.status === 'done' && !!md
@@ -92,19 +100,16 @@ export default function Result(p: Props) {
       <div className="result__tabs">
         <div className="tabs" role="tablist" aria-label="Results">
           <TabBtn id="frames" tab={tab} setTab={setTab}>Frames <span className="chip-count">{p.frames.length}</span></TabBtn>
-          {hasTx && (
-            <TabBtn id="transcript" tab={tab} setTab={setTab}>
-              Transcript {tx.status === 'done'
-                ? <span className="chip-count">{tx.result?.chunks?.length ?? 0}</span>
-                : tx.status !== 'error' && <Spinner />}
-            </TabBtn>
-          )}
+          {/* Always there: transcribing is optional and can come after the frames */}
+          <TabBtn id="transcript" tab={tab} setTab={setTab}>
+            Transcript {txReady
+              ? <span className="chip-count">{tx.result?.chunks?.length ?? 0}</span>
+              : txBusy && <Spinner />}
+          </TabBtn>
           {storyboard && <TabBtn id="storyboard" tab={tab} setTab={setTab}>Storyboard <span className="chip-count">{p.frames.length}</span></TabBtn>}
         </div>
-        {tab === 'frames' && txReady && (
-          <label className="result__include t-label-m">
-            <Toggle checked={includeTx} onChange={setIncludeTx} label="Include transcript in ZIP" /> Include transcript in ZIP
-          </label>
+        {tab === 'frames' && (
+          <IncludeTx tx={tx} ready={txReady} busy={txBusy} on={includeTx} onChange={p.onIncludeTx} onOpen={() => setTab('transcript')} />
         )}
       </div>
 
@@ -125,6 +130,37 @@ function TabBtn({ id, tab, setTab, children }: { id: Tab; tab: Tab; setTab: (t: 
     <button type="button" role="tab" id={`tab-${id}`} className="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
       {children}
     </button>
+  )
+}
+
+// ── Include transcript in ZIP ───────────────────────────────────────────────
+// Always on the Frames tab, so the choice and the transcript's state are in
+// view while downloading. Ready: the switch decides. Running: the switch
+// keeps the choice and the line says how far it is (a ZIP made now goes
+// without it). None: the switch can't apply, and the line offers to start one.
+function IncludeTx({ tx, ready, busy, on, onChange, onOpen }: {
+  tx: Transcript; ready: boolean; busy: boolean; on: boolean; onChange: (v: boolean) => void; onOpen: () => void
+}) {
+  const status = ready ? `Ready, ${tx.result?.chunks?.length ?? 0} lines`
+    : busy ? (tx.progress != null ? `Downloading the speech model, ${tx.progress}%` : tx.status === 'transcribing' ? 'Transcribing…' : 'Getting the transcript ready…')
+    : tx.status === 'error' ? "Couldn't transcribe this video" : 'No transcript yet'
+  return (
+    <div className="result__include" data-state={ready ? 'ready' : busy ? 'busy' : 'none'}>
+      <label className="result__include-switch">
+        <Toggle checked={(ready || busy) && on} disabled={!ready && !busy} onChange={onChange} label="Include transcript in ZIP" />
+        <span className="result__include-text">
+          <span className="t-label-m">Include transcript in ZIP</span>
+          <span className="t-caption c-subtle result__include-status" role="status" aria-live="polite">
+            {busy && <Spinner />}{status}
+          </span>
+        </span>
+      </label>
+      {!ready && !busy && (
+        <button type="button" className="btn btn--link" onClick={onOpen}>
+          <Microphone size={16} /> <span>{tx.status === 'error' ? 'See why' : 'Transcribe'}</span>
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -192,6 +228,7 @@ function TranscriptTab(p: Props) {
   const { t } = useVideoTime(videoRef)
   const [copied, setCopied] = useState(false)
   const chunks = tx.result?.chunks ?? []
+  const txStarted = tx.enabled && tx.status !== 'idle'
   const long = chunks.length > 8
   const [follow, setFollow] = useState(true)
   const listRef = useRef<HTMLOListElement>(null)
@@ -246,6 +283,21 @@ function TranscriptTab(p: Props) {
           )}
         </header>
 
+        {!txStarted && (
+          <div className="tx-empty">
+            <span className="tx-empty__icon"><Microphone size={20} /></span>
+            <div className="tx-empty__text">
+              <h3 className="t-title-s">Transcribe the audio</h3>
+              <p className="t-body-m c-subtle">Get every spoken line with its timecode, to read, copy or add to the ZIP. It runs on your device, and your frames stay as they are.</p>
+            </div>
+            <div className="tx-options tx-empty__options">
+              <Setting label="Language" hint={LANGUAGES.find((l) => l.value === tx.lang)?.hint}>
+                <Select label="Transcript language" value={tx.lang} onChange={(v) => p.onLang(v as TranscriptLang)} options={LANGUAGES} />
+              </Setting>
+              <button type="button" className="btn btn--primary btn--block" onClick={p.onStartTranscript}><Microphone size={16} /> Start transcription</button>
+            </div>
+          </div>
+        )}
         {(tx.status === 'loading-model' || tx.status === 'loading-model-multilingual') && (
           <div className="tx-card" role="status">
             <div className="tx-card__row">

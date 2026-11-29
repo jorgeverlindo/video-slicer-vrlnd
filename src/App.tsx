@@ -85,9 +85,15 @@ export default function App() {
     setTx((p) => ({ ...p, enabled: on, ...TX_IDLE }))
   }, [])
 
+  // Start also switches it on: from Result, transcribing after the frames are
+  // out is the late version of the same choice
   const startTranscription = useCallback(() => {
-    if (file && duration > 0) runTranscription(file, tx.lang)
+    if (!file || !(duration > 0)) return
+    setTx((p) => ({ ...p, enabled: true }))
+    runTranscription(file, tx.lang)
   }, [file, duration, tx.lang, runTranscription])
+  // Lives here, not in Result, so the choice survives a trip back to Slice
+  const [includeTx, setIncludeTx] = useState(true)
 
   // A new language invalidates what's there: a run in flight restarts in it,
   // a finished transcript goes back to waiting for Start.
@@ -245,7 +251,9 @@ export default function App() {
           <Result
             file={file!} duration={duration} videoMode={videoMode} frames={frames} params={params} dims={dims}
             aspectRatio={aspectRatio} onAspectRatio={setAspectRatio}
-            transcript={tx} onRetryTranscript={() => file && runTranscription(file, tx.lang)}
+            transcript={tx} onRetryTranscript={startTranscription}
+            onLang={setLang} onStartTranscript={startTranscription}
+            includeTx={includeTx} onIncludeTx={setIncludeTx}
             onStartOver={resetVideo}
           />
         )}

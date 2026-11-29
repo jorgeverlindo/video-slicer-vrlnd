@@ -77,7 +77,7 @@ export async function transcribeFile(
   const useSmall = langMeta.model === 'small'
   const model = useSmall ? 'Xenova/whisper-small' : 'Xenova/whisper-tiny'
   const status = useSmall ? 'loading-model-multilingual' : 'loading-model'
-  const label = useSmall ? `Loading ${langMeta.flag} ${langMeta.label} model…` : 'Downloading model…'
+  const label = 'Downloading the speech model…'
 
   // Load (or reuse) the model in the worker
   onStatus(status, label, null)

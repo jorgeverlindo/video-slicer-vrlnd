@@ -112,6 +112,8 @@
 .toggle input:checked ~ .toggle__track { background: var(--c-brand); }
 .toggle input:checked ~ .toggle__knob { transform: translateX(calc(var(--size-toggle-w) - var(--size-toggle-h))); background: var(--c-on-brand); }
 .toggle input:focus-visible ~ .toggle__track { box-shadow: var(--focus-ring); }
+.toggle:has(input:disabled) { opacity: 0.45; }
+.toggle input:disabled { cursor: default; }
 
 /* ── Setting row: label + hint left, control right ── */
 .setting { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); min-height: var(--size-target); }
